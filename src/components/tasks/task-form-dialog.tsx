@@ -140,7 +140,7 @@ export function TaskFormDialog({
       priority: "medium",
       status: "pending",
       startDate: dayjs().format("YYYY-MM-DD"),
-      dueDate: dayjs().format("YYYY-MM-DD"),
+      dueDate: "",
       followUpDate: dayjs().format("YYYY-MM-DD"),
       assigneeId: "",
       projectName: "",
@@ -662,7 +662,7 @@ export function TaskFormDialog({
 
           <div className="space-y-1.5">
             <Label htmlFor="task-due-date" className="text-xs">
-              Due Date
+              Due Date (Optional)
             </Label>
             <DatePicker
               id="task-due-date"
