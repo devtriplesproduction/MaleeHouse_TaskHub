@@ -88,8 +88,8 @@
     "publish": [
       {
         "provider": "github",
-        "owner": "YOUR_GITHUB_USERNAME",
-        "repo": "YOUR_GITHUB_REPO"
+        "owner": "devtriplesproduction",
+        "repo": "MaleeHouse_TaskHub"
       }
     ],
     "extraResources": [

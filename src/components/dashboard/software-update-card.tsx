@@ -21,6 +21,19 @@ function formatBytes(bytes?: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function formatUpdaterError(raw?: string): string {
+  if (!raw) return "Unable to check for updates.";
+  if (raw.includes("404") || raw.includes("No published versions")) {
+    return "No update release found on GitHub yet. Publish a release first, or try again later.";
+  }
+  if (raw.includes("ERR_INTERNET_DISCONNECTED") || raw.includes("ENOTFOUND") || raw.includes("ETIMEDOUT")) {
+    return "Could not connect to GitHub. Please check your internet connection.";
+  }
+  // Strip verbose HTTP response headers/cookies if present
+  const firstLine = raw.split(/\r?\n/)[0] ?? raw;
+  return firstLine.length > 180 ? `${firstLine.slice(0, 180)}...` : firstLine;
+}
+
 export function SoftwareUpdateCard() {
   const [isDesktop, setIsDesktop] = React.useState(false);
   const [currentVersion, setCurrentVersion] = React.useState<string>("");
@@ -50,7 +63,9 @@ export function SoftwareUpdateCard() {
           `Update v${payload.version ?? ""} downloaded. Ready to install.`
         );
       } else if (payload.status === "error" && payload.error) {
-        toast.error("Update check failed", { description: payload.error });
+        toast.error("Update check failed", {
+          description: formatUpdaterError(payload.error),
+        });
       }
     });
 
@@ -195,10 +210,10 @@ export function SoftwareUpdateCard() {
             )}
 
             {updaterState.status === "error" && (
-              <div className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
+              <div className="flex items-start gap-2 overflow-hidden rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-xs text-destructive">
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                <span className="break-words">
-                  {updaterState.error || "Unable to check for updates."}
+                <span className="min-w-0 break-words">
+                  {formatUpdaterError(updaterState.error)}
                 </span>
               </div>
             )}
