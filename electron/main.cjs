@@ -148,10 +148,13 @@ async function startDesktopApp() {
   });
 
   if (isPackaged) {
-    // Quietly check for updates shortly after launch; ignore errors if offline
+    // Quietly check for updates shortly after launch and every 30 minutes; ignore errors if offline
     setTimeout(() => {
       autoUpdater.checkForUpdates().catch(() => {});
-    }, 5000);
+    }, 3000);
+    setInterval(() => {
+      autoUpdater.checkForUpdates().catch(() => {});
+    }, 30 * 60 * 1000);
   }
 }
 

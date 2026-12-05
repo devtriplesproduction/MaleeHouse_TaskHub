@@ -36,6 +36,8 @@ import {
   RecurringTasksPopupDialog,
   type PopupRecurringTask,
 } from "@/components/recurring/recurring-tasks-popup";
+import { CompulsoryUpdateDialog } from "@/components/dashboard/compulsory-update-dialog";
+import type { UpdaterStatusPayload } from "@/types/electron-updater";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { SessionPayload } from "@/lib/auth/session";
@@ -86,6 +88,10 @@ export function AppShell({
   const [alertsOpen, setAlertsOpen] = React.useState(false);
   const [recurringPopupOpen, setRecurringPopupOpen] = React.useState(false);
   const [updatingTaskId, setUpdatingTaskId] = React.useState<string | null>(null);
+  const [updaterState, setUpdaterState] = React.useState<UpdaterStatusPayload>({
+    status: "idle",
+  });
+  const [appVersion, setAppVersion] = React.useState("");
   const alertsRef = React.useRef<HTMLDivElement>(null);
   const { resolvedTheme, setTheme } = useTheme();
   const mounted = React.useSyncExternalStore(
@@ -168,30 +174,76 @@ export function AppShell({
 
   React.useEffect(() => {
     const bridge = window.electronUpdater;
-    if (!bridge?.isDesktopApp || session.role !== "admin") return;
+    if (!bridge?.isDesktopApp) return;
 
-    const notifyAvailable = (version?: string) => {
-      toast.info(`Software update v${version ?? ""} is available`, {
-        id: "maleehouse-update-available",
-        description: "Open Settings → Software Updates to install it.",
-        action: {
-          label: "Update",
-          onClick: () => router.push("/settings"),
-        },
-        duration: 10000,
-      });
-    };
-
+    bridge.getAppVersion().then(setAppVersion).catch(() => {});
     bridge.getStatus().then((s) => {
-      if (s?.status === "available") notifyAvailable(s.version);
+      if (s && s.status) setUpdaterState(s);
     }).catch(() => {});
 
-    return bridge.onStatus((payload) => {
-      if (payload.status === "available") {
-        notifyAvailable(payload.version);
-      }
+    const unsubscribe = bridge.onStatus((payload) => {
+      setUpdaterState(payload);
     });
-  }, [router, session.role]);
+
+    // Check for updates right after login/mount so compulsory update popup appears immediately
+    bridge.checkForUpdates().catch(() => {});
+
+    return unsubscribe;
+  }, []);
+
+  // Automatically log out after 60 minutes of user inactivity
+  React.useEffect(() => {
+    const INACTIVITY_TIMEOUT_MS = 60 * 60 * 1000;
+    let lastActivityAt = Date.now();
+    let loggedOut = false;
+
+    const markActivity = () => {
+      const now = Date.now();
+      if (now - lastActivityAt > 5000) {
+        lastActivityAt = now;
+      }
+    };
+
+    const checkInactivity = () => {
+      if (loggedOut) return;
+      if (updaterState.status === "downloading") {
+        lastActivityAt = Date.now();
+        return;
+      }
+      if (Date.now() - lastActivityAt >= INACTIVITY_TIMEOUT_MS) {
+        loggedOut = true;
+        if (typeof window !== "undefined") {
+          window.sessionStorage.removeItem("maleehouse_recurring_popup_pending");
+          window.sessionStorage.removeItem("maleehouse_recurring_popup_dismissed");
+        }
+        toast.info("You were logged out due to 60 minutes of inactivity.");
+        void logoutAction();
+      }
+    };
+
+    const events: Array<keyof WindowEventMap> = [
+      "mousemove",
+      "mousedown",
+      "keydown",
+      "scroll",
+      "touchstart",
+      "click",
+    ];
+
+    for (const evt of events) {
+      window.addEventListener(evt, markActivity, { passive: true });
+    }
+    document.addEventListener("visibilitychange", checkInactivity);
+    const interval = window.setInterval(checkInactivity, 30 * 1000);
+
+    return () => {
+      for (const evt of events) {
+        window.removeEventListener(evt, markActivity);
+      }
+      document.removeEventListener("visibilitychange", checkInactivity);
+      window.clearInterval(interval);
+    };
+  }, [updaterState.status]);
 
   const overdueCount = alertTasks.filter((t) => t.daysUntilDue < 0).length;
   const nearOverdueCount = alertTasks.length - overdueCount;
@@ -604,6 +656,10 @@ export function AppShell({
         open={recurringPopupOpen}
         onOpenChange={handleRecurringPopupChange}
         tasks={activeRecurringTasks}
+      />
+      <CompulsoryUpdateDialog
+        updaterState={updaterState}
+        currentVersion={appVersion}
       />
     </div>
   );
