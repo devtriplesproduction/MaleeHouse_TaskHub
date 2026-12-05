@@ -51,6 +51,7 @@ export async function createLeadAction(
   const data = parsed.data;
   const lead = await createRecord<Lead>("leads", {
     departmentId: data.departmentId,
+    companyId: data.companyId || null,
     name: `${data.clientName} - ${data.projectType}`,
     clientName: data.clientName,
     companyName: data.companyName || undefined,
@@ -85,6 +86,7 @@ export async function createLeadAction(
     actorRole: session.role,
   });
 
+  revalidatePath("/dashboard");
   revalidatePath("/marketing");
   revalidatePath("/marketing/leads");
   return { ok: true, data: lead };
@@ -131,6 +133,7 @@ export async function recordLeadFollowUpAction(
     actorRole: session.role,
   });
 
+  revalidatePath("/dashboard");
   revalidatePath("/marketing");
   revalidatePath("/marketing/leads");
   return { ok: true, data: updated ?? lead };
@@ -165,6 +168,7 @@ export async function finalizeLeadRequirementsAction(
     actorRole: session.role,
   });
 
+  revalidatePath("/dashboard");
   revalidatePath("/marketing");
   revalidatePath("/marketing/leads");
   return { ok: true, data: updated ?? lead };
@@ -204,6 +208,7 @@ export async function updateLeadStatusAction(
     actorRole: session.role,
   });
 
+  revalidatePath("/dashboard");
   revalidatePath("/marketing");
   revalidatePath("/marketing/leads");
   return { ok: true, data: updated ?? lead };
@@ -224,6 +229,7 @@ export async function deleteLeadAction(
   }
 
   await softDeleteRecord<Lead>("leads", lead.id);
+  revalidatePath("/dashboard");
   revalidatePath("/marketing");
   revalidatePath("/marketing/leads");
   return { ok: true };

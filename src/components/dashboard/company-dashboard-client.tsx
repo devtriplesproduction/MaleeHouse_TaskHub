@@ -55,6 +55,7 @@ import { AppSelect } from "@/components/ui/select";
 import type { FinancialYearOption, MonthlyTaskSummary } from "@/lib/utils/task-helpers";
 import type {
   Category,
+  Company,
   Department,
   Employee,
   Lead,
@@ -76,7 +77,9 @@ interface CompanyDashboardClientProps {
   fyStartYear: number;
   fyOptions: FinancialYearOption[];
   selectedDepartmentId: string;
+  selectedCompanyId?: string;
   visibleDepartments: Department[];
+  companies?: Company[];
   categories: Category[];
   users: SafeUser[];
   employees?: Employee[];
@@ -124,7 +127,9 @@ export function CompanyDashboardClient({
   fyStartYear,
   fyOptions,
   selectedDepartmentId,
+  selectedCompanyId = "all",
   visibleDepartments,
+  companies = [],
   categories,
   users,
   employees = [],
@@ -201,11 +206,18 @@ export function CompanyDashboardClient({
     return tasks.filter((t) => t.status === selectedKpi);
   }, [selectedKpi, tasks, upcomingTasks]);
 
-  const updateFilters = (nextFy: number, nextDept: string) => {
+  const updateFilters = (
+    nextFy: number,
+    nextDept: string,
+    nextCompany: string
+  ) => {
     const params = new URLSearchParams();
     params.set("fy", String(nextFy));
     if (nextDept && nextDept !== "all") {
       params.set("dept", nextDept);
+    }
+    if (nextCompany && nextCompany !== "all") {
+      params.set("company", nextCompany);
     }
     router.push(`/dashboard?${params.toString()}`);
   };
@@ -233,7 +245,7 @@ export function CompanyDashboardClient({
             aria-label="Select Financial Year"
             value={String(fyStartYear)}
             onValueChange={(val) =>
-              updateFilters(Number(val), selectedDepartmentId)
+              updateFilters(Number(val), selectedDepartmentId, selectedCompanyId)
             }
             className="w-36 bg-card text-xs font-medium"
             options={fyOptions.map((opt) => ({
@@ -242,10 +254,30 @@ export function CompanyDashboardClient({
             }))}
           />
 
+          {companies.length > 0 && (
+            <AppSelect
+              aria-label="Filter by Company"
+              value={selectedCompanyId}
+              onValueChange={(val) =>
+                updateFilters(fyStartYear, selectedDepartmentId, val)
+              }
+              className="w-48 bg-card text-xs font-medium"
+              options={[
+                { value: "all", label: "All Companies" },
+                ...companies.map((c) => ({
+                  value: c.id,
+                  label: c.code ? `${c.name} (${c.code})` : c.name,
+                })),
+              ]}
+            />
+          )}
+
           <AppSelect
             aria-label="Filter by Department"
             value={selectedDepartmentId}
-            onValueChange={(val) => updateFilters(fyStartYear, val)}
+            onValueChange={(val) =>
+              updateFilters(fyStartYear, val, selectedCompanyId)
+            }
             className="w-48 bg-card text-xs font-medium"
             options={[
               { value: "all", label: "All Departments" },
@@ -608,6 +640,8 @@ export function CompanyDashboardClient({
         onOpenChange={setTaskDialogOpen}
         departments={visibleDepartments}
         categories={categories}
+        companies={companies}
+        defaultCompanyId={selectedCompanyId}
         users={users}
         employees={employees}
         canAssign={canAssign}

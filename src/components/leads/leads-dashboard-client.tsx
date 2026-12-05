@@ -24,12 +24,13 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { AppSelect } from "@/components/ui/select";
-import type { Department, Lead, LeadActivity, LeadStatus } from "@/types/domain";
+import type { Company, Department, Lead, LeadActivity, LeadStatus } from "@/types/domain";
 
 interface LeadsDashboardClientProps {
   department: Department;
   leads: Lead[];
   activities: LeadActivity[];
+  companies?: Company[];
 }
 
 const STAGE_LABEL: Record<LeadStatus, string> = {
@@ -44,10 +45,12 @@ export function LeadsDashboardClient({
   department,
   leads,
   activities,
+  companies = [],
 }: LeadsDashboardClientProps) {
   const [activeTab, setActiveTab] = React.useState<
     "pipeline" | "followups" | "all"
   >("pipeline");
+  const [selectedCompanyId, setSelectedCompanyId] = React.useState("all");
   const [selectedLeadId, setSelectedLeadId] = React.useState<string | null>(
     null
   );
@@ -60,19 +63,24 @@ export function LeadsDashboardClient({
     [leads, selectedLeadId]
   );
 
+  const companyLeads = React.useMemo(() => {
+    if (selectedCompanyId === "all") return leads;
+    return leads.filter((l) => l.companyId === selectedCompanyId);
+  }, [leads, selectedCompanyId]);
+
   const todayStr = dayjs().format("YYYY-MM-DD");
-  const newLeadsCount = leads.filter((l) => l.status === "lead_created").length;
-  const followUpsTodayCount = leads.filter(
+  const newLeadsCount = companyLeads.filter((l) => l.status === "lead_created").length;
+  const followUpsTodayCount = companyLeads.filter(
     (l) =>
       l.followUpDate && dayjs(l.followUpDate).format("YYYY-MM-DD") === todayStr
   ).length;
-  const sentToAccountCount = leads.filter(
+  const sentToAccountCount = companyLeads.filter(
     (l) => l.status === "payment_pending"
   ).length;
 
   const filteredLeads = React.useMemo(() => {
     const q = search.trim().toLowerCase();
-    return leads.filter((l) => {
+    return companyLeads.filter((l) => {
       if (stageFilter !== "all" && l.status !== stageFilter) return false;
       if (!q) return true;
       return (
@@ -83,7 +91,7 @@ export function LeadsDashboardClient({
         (l.companyName ?? "").toLowerCase().includes(q)
       );
     });
-  }, [leads, search, stageFilter]);
+  }, [companyLeads, search, stageFilter]);
 
   return (
     <div className="space-y-6">
@@ -144,7 +152,27 @@ export function LeadsDashboardClient({
             })}
           </div>
 
-          <CreateLeadModal departmentId={department.id} />
+          {companies.length > 0 && (
+            <AppSelect
+              aria-label="Filter by Company"
+              value={selectedCompanyId}
+              onValueChange={setSelectedCompanyId}
+              className="h-9 w-44 rounded-xl text-xs"
+              options={[
+                { value: "all", label: "All Companies" },
+                ...companies.map((c) => ({
+                  value: c.id,
+                  label: c.code ? `${c.name} (${c.code})` : c.name,
+                })),
+              ]}
+            />
+          )}
+
+          <CreateLeadModal
+            departmentId={department.id}
+            companies={companies}
+            defaultCompanyId={selectedCompanyId}
+          />
         </div>
       </div>
 
@@ -237,7 +265,7 @@ export function LeadsDashboardClient({
       {/* Tab Content */}
       {activeTab === "pipeline" && (
         <LeadPipeline
-          leads={leads}
+          leads={companyLeads}
           onSelectLead={(lead) => setSelectedLeadId(lead.id)}
           followUpLead={followUpLead}
           onFollowUpLeadChange={setFollowUpLead}
@@ -246,7 +274,7 @@ export function LeadsDashboardClient({
 
       {activeTab === "followups" && (
         <FollowUpCalendar
-          leads={leads}
+          leads={companyLeads}
           onSelectLead={(lead) => setSelectedLeadId(lead.id)}
         />
       )}

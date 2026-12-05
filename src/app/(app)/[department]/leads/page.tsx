@@ -24,6 +24,7 @@ export default async function DepartmentLeadsPage({
       department={data.department}
       leads={data.leads}
       activities={data.activities}
+      companies={data.companies}
     />
   );
 }

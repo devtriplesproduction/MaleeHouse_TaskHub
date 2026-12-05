@@ -28,9 +28,12 @@ import {
   leadCreateSchema,
   type LeadCreateInput,
 } from "@/lib/validations/schemas";
+import type { Company } from "@/types/domain";
 
 interface CreateLeadModalProps {
   departmentId: string;
+  companies?: Company[];
+  defaultCompanyId?: string;
 }
 
 const STEPS = [
@@ -39,10 +42,16 @@ const STEPS = [
   { id: 3, title: "Review & Save", icon: CheckCircle2 },
 ] as const;
 
-export function CreateLeadModal({ departmentId }: CreateLeadModalProps) {
+export function CreateLeadModal({
+  departmentId,
+  companies = [],
+  defaultCompanyId,
+}: CreateLeadModalProps) {
   const router = useRouter();
   const [open, setOpen] = React.useState(false);
   const [step, setStep] = React.useState<1 | 2 | 3>(1);
+  const initialCompanyId =
+    defaultCompanyId && defaultCompanyId !== "all" ? defaultCompanyId : "";
 
   const {
     register,
@@ -57,6 +66,7 @@ export function CreateLeadModal({ departmentId }: CreateLeadModalProps) {
     mode: "onTouched",
     defaultValues: {
       departmentId,
+      companyId: initialCompanyId,
       clientName: "",
       companyName: "",
       phone: "",
@@ -78,6 +88,7 @@ export function CreateLeadModal({ departmentId }: CreateLeadModalProps) {
   });
 
   const leadSource = useWatch({ control, name: "leadSource" });
+  const companyId = useWatch({ control, name: "companyId" });
   const deadline = useWatch({ control, name: "deadline" });
   const values = useWatch({ control });
 
@@ -87,6 +98,7 @@ export function CreateLeadModal({ departmentId }: CreateLeadModalProps) {
       setStep(1);
       reset({
         departmentId,
+        companyId: initialCompanyId,
         clientName: "",
         companyName: "",
         phone: "",
@@ -188,6 +200,26 @@ export function CreateLeadModal({ departmentId }: CreateLeadModalProps) {
 
           {step === 1 && (
             <div className="space-y-3">
+              {companies.length > 0 && (
+                <div>
+                  <Label htmlFor="lead-company-id">Company</Label>
+                  <AppSelect
+                    id="lead-company-id"
+                    value={companyId || ""}
+                    onValueChange={(val) =>
+                      setValue("companyId", val, { shouldValidate: true })
+                    }
+                    options={[
+                      { value: "", label: "Select company (optional)..." },
+                      ...companies.map((c) => ({
+                        value: c.id,
+                        label: c.code ? `${c.name} (${c.code})` : c.name,
+                      })),
+                    ]}
+                  />
+                </div>
+              )}
+
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                   <Label htmlFor="lead-client-name">Client Name *</Label>

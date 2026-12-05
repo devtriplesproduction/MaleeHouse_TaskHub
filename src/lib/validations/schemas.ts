@@ -235,6 +235,7 @@ export const followUpStatusSchema = z.enum([
 
 export const leadCreateSchema = z.object({
   departmentId: z.string().min(1, "Department is required."),
+  companyId: z.string().trim().optional().nullable(),
   clientName: z.string().trim().min(2, "Client name is required."),
   companyName: z.string().trim().optional(),
   phone: z.string().trim().min(7, "Valid phone number is required."),

@@ -157,6 +157,7 @@ export type FollowUpStatus =
 
 export interface Lead extends BaseRecord {
   departmentId: string;
+  companyId?: string | null;
   name: string;
   clientName: string;
   companyName?: string;

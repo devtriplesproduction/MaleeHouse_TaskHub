@@ -50,15 +50,17 @@ export async function getVisibleDepartments(session: SessionPayload) {
 export async function getCompanyDashboardData(
   session: SessionPayload,
   fyStartYearParam?: number,
-  departmentFilterId?: string
+  departmentFilterId?: string,
+  companyFilterId?: string
 ) {
-  const [departments, categories, tasks, users, employees, meetings, leads, settings] =
+  const [departments, categories, tasks, users, employees, companies, meetings, leads, settings] =
     await Promise.all([
       readCollection<Department>("departments"),
       readCollection<Category>("categories"),
       readCollection<Task>("tasks"),
       readCollection<User>("users"),
       readCollection<Employee>("employees"),
+      readCollection<Company>("companies"),
       readCollection<Meeting>("meetings"),
       readCollection<Lead>("leads"),
       readSettings(),
@@ -78,6 +80,15 @@ export async function getCompanyDashboardData(
     settings.financialYearStartMonth
   );
 
+  const companyCategoryIds =
+    companyFilterId && companyFilterId !== "all"
+      ? new Set(
+          categories
+            .filter((c) => c.companyId === companyFilterId)
+            .map((c) => c.id)
+        )
+      : null;
+
   const activeTasks = tasks
     .filter((t) => t.isActive !== false && visibleDeptIds.has(t.departmentId))
     .filter((t) =>
@@ -85,6 +96,13 @@ export async function getCompanyDashboardData(
         ? t.departmentId === departmentFilterId
         : true
     )
+    .filter((t) => {
+      if (!companyFilterId || companyFilterId === "all") return true;
+      return (
+        t.companyId === companyFilterId ||
+        (Boolean(t.categoryId) && Boolean(companyCategoryIds?.has(t.categoryId)))
+      );
+    })
     .filter((t) => {
       const anchor = (t.dueDate || t.createdAt).slice(0, 10);
       return anchor >= fyRange.startDate && anchor <= fyRange.endDate;
@@ -158,6 +176,11 @@ export async function getCompanyDashboardData(
             .filter(
               (l) => l.departmentId === marketingDept.id && l.isActive !== false
             )
+            .filter((l) =>
+              companyFilterId && companyFilterId !== "all"
+                ? l.companyId === companyFilterId
+                : true
+            )
             .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 
           return {
@@ -190,6 +213,9 @@ export async function getCompanyDashboardData(
     users: users.filter((u) => u.isActive !== false).map(toSafeUser),
     employees: employees
       .filter((e) => e.isActive !== false)
+      .sort((a, b) => a.name.localeCompare(b.name)),
+    companies: companies
+      .filter((c) => c.isActive !== false)
       .sort((a, b) => a.name.localeCompare(b.name)),
     summary,
     monthlyTrends,
@@ -584,10 +610,11 @@ export async function getDepartmentLeadsData(
   slug: string,
   session: SessionPayload
 ) {
-  const [departments, leads, activities, settings] = await Promise.all([
+  const [departments, leads, activities, companies, settings] = await Promise.all([
     readCollection<Department>("departments"),
     readCollection<Lead>("leads"),
     readCollection<LeadActivity>("lead_activities"),
+    readCollection<Company>("companies"),
     readSettings(),
   ]);
 
@@ -613,6 +640,9 @@ export async function getDepartmentLeadsData(
     department,
     leads: deptLeads,
     activities: deptActivities,
+    companies: companies
+      .filter((c) => c.isActive !== false)
+      .sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
 
