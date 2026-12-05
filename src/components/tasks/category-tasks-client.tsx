@@ -252,7 +252,6 @@ export function CategoryTasksClient({
             </CardContent>
           </Card>
 
-          {/* Category Health & Status Breakdown */}
           <Card className="lg:col-span-7">
             <CardContent className="flex h-full flex-col justify-between gap-4 p-5">
               <div className="flex items-center gap-2 text-sm font-semibold">
@@ -317,11 +316,10 @@ export function CategoryTasksClient({
                           prev === kpi.key ? "all" : kpi.key
                         )
                       }
-                      className={`cursor-pointer rounded-lg border p-3 text-left transition-colors ${
-                        active
+                      className={`cursor-pointer rounded-lg border p-3 text-left transition-colors ${active
                           ? "border-primary bg-accent/50 ring-1 ring-primary"
                           : "border-border bg-muted/30 hover:bg-accent/40"
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center justify-between">
                         <span className="text-xs text-muted-foreground">
@@ -374,11 +372,10 @@ export function CategoryTasksClient({
                 <button
                   type="button"
                   onClick={() => setViewMode("board")}
-                  className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs transition-all ${
-                    viewMode === "board"
+                  className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs transition-all ${viewMode === "board"
                       ? "bg-background font-semibold text-foreground shadow-xs"
                       : "font-medium text-muted-foreground hover:text-foreground"
-                  }`}
+                    }`}
                 >
                   <Columns3 className="size-3.5" />
                   <span>Board</span>
@@ -386,11 +383,10 @@ export function CategoryTasksClient({
                 <button
                   type="button"
                   onClick={() => setViewMode("list")}
-                  className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs transition-all ${
-                    viewMode === "list"
+                  className={`inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-md px-2.5 text-xs transition-all ${viewMode === "list"
                       ? "bg-background font-semibold text-foreground shadow-xs"
                       : "font-medium text-muted-foreground hover:text-foreground"
-                  }`}
+                    }`}
                 >
                   <ListTodo className="size-3.5" />
                   <span>List</span>
