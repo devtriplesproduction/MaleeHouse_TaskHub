@@ -10,6 +10,8 @@ import type { Task } from "@/types/domain";
 
 const NEAR_OVERDUE_DAYS = 3;
 
+export const dynamic = "force-dynamic";
+
 export default async function ProtectedAppLayout({
   children,
 }: {
