@@ -5,17 +5,14 @@ import { useRouter } from "next/navigation";
 import {
   Building2,
   Check,
-  KeyRound,
   Pencil,
   Plus,
-  Save,
   Settings,
   Users,
   X,
 } from "lucide-react";
 import { toast } from "sonner";
 
-import { updateCredentialsAction } from "@/actions/auth-actions";
 import {
   toggleCompanyAction,
   toggleEmployeeAction,
@@ -26,8 +23,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { PasswordInput } from "@/components/ui/password-input";
 import { SoftwareUpdateCard } from "@/components/dashboard/software-update-card";
 import type {
   AppSettings,
@@ -49,20 +44,10 @@ interface SettingsClientProps {
 }
 
 export function SettingsClient({
-  currentUser,
   employees: initialEmployees,
   companies: initialCompanies,
 }: SettingsClientProps) {
   const router = useRouter();
-
-  // Account credentials state
-  const [accName, setAccName] = React.useState(currentUser?.name ?? "");
-  const [accIdentifier, setAccIdentifier] = React.useState(
-    currentUser?.email ?? ""
-  );
-  const [accNewPass, setAccNewPass] = React.useState("");
-  const [accConfirmPass, setAccConfirmPass] = React.useState("");
-  const [savingAccount, setSavingAccount] = React.useState(false);
 
   // Employees (responsible persons) state
   const [empName, setEmpName] = React.useState("");
@@ -224,29 +209,6 @@ export function SettingsClient({
     router.refresh();
   };
 
-  const handleUpdateCredentials = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSavingAccount(true);
-    try {
-      const res = await updateCredentialsAction({
-        name: accName,
-        identifier: accIdentifier,
-        newPassword: accNewPass || undefined,
-        confirmNewPassword: accConfirmPass || undefined,
-      });
-      if (!res.ok) {
-        toast.error("Failed to update credentials", { description: res.error });
-        return;
-      }
-      setAccNewPass("");
-      setAccConfirmPass("");
-      toast.success("User ID & password updated");
-      router.refresh();
-    } finally {
-      setSavingAccount(false);
-    }
-  };
-
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
@@ -258,74 +220,10 @@ export function SettingsClient({
             Admin Settings &amp; Configuration
           </h1>
           <p className="text-xs text-muted-foreground sm:text-sm">
-            Account, categories &amp; workflow settings
+            Employees, companies &amp; workflow settings
           </p>
         </div>
       </div>
-
-      {/* Account & Credentials */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-base">
-            <KeyRound className="size-4" />
-            Account &amp; Login Credentials
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleUpdateCredentials} className="space-y-4">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="acc-name">Full Name</Label>
-                <Input
-                  id="acc-name"
-                  value={accName}
-                  onChange={(e) => setAccName(e.target.value)}
-                  placeholder="Your name"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="acc-id">User ID / Email</Label>
-                <Input
-                  id="acc-id"
-                  value={accIdentifier}
-                  onChange={(e) => setAccIdentifier(e.target.value)}
-                  placeholder="User ID or email"
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="acc-new-pass">New Password (optional)</Label>
-                <PasswordInput
-                  id="acc-new-pass"
-                  value={accNewPass}
-                  onChange={(e) => setAccNewPass(e.target.value)}
-                  placeholder="Leave blank to keep current"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <Label htmlFor="acc-confirm-pass">Confirm New Password</Label>
-                <PasswordInput
-                  id="acc-confirm-pass"
-                  value={accConfirmPass}
-                  onChange={(e) => setAccConfirmPass(e.target.value)}
-                  placeholder="Re-enter new password"
-                />
-              </div>
-            </div>
-
-            <Button type="submit" size="sm" disabled={savingAccount}>
-              <Save className="size-4" />
-              {savingAccount ? "Updating..." : "Update ID / Password"}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
 
       {/* Employees / Responsible Persons */}
       <Card>

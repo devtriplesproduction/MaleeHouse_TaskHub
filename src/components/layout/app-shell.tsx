@@ -15,7 +15,6 @@ import {
   Handshake,
   LayoutDashboard,
   Lightbulb,
-  LogOut,
   Megaphone,
   Menu,
   Moon,
@@ -30,7 +29,6 @@ import {
 import { useTheme } from "@/components/theme-provider";
 import { toast } from "sonner";
 
-import { logoutAction } from "@/actions/auth-actions";
 import { updateTaskAction } from "@/actions/task-actions";
 import {
   RecurringTasksPopupDialog,
@@ -185,65 +183,11 @@ export function AppShell({
       setUpdaterState(payload);
     });
 
-    // Check for updates right after login/mount so compulsory update popup appears immediately
+    // Check for updates on mount so compulsory update popup appears immediately
     bridge.checkForUpdates().catch(() => {});
 
     return unsubscribe;
   }, []);
-
-  // Automatically log out after 60 minutes of user inactivity
-  React.useEffect(() => {
-    const INACTIVITY_TIMEOUT_MS = 60 * 60 * 1000;
-    let lastActivityAt = Date.now();
-    let loggedOut = false;
-
-    const markActivity = () => {
-      const now = Date.now();
-      if (now - lastActivityAt > 5000) {
-        lastActivityAt = now;
-      }
-    };
-
-    const checkInactivity = () => {
-      if (loggedOut) return;
-      if (updaterState.status === "downloading") {
-        lastActivityAt = Date.now();
-        return;
-      }
-      if (Date.now() - lastActivityAt >= INACTIVITY_TIMEOUT_MS) {
-        loggedOut = true;
-        if (typeof window !== "undefined") {
-          window.sessionStorage.removeItem("maleehouse_recurring_popup_pending");
-          window.sessionStorage.removeItem("maleehouse_recurring_popup_dismissed");
-        }
-        toast.info("You were logged out due to 60 minutes of inactivity.");
-        void logoutAction();
-      }
-    };
-
-    const events: Array<keyof WindowEventMap> = [
-      "mousemove",
-      "mousedown",
-      "keydown",
-      "scroll",
-      "touchstart",
-      "click",
-    ];
-
-    for (const evt of events) {
-      window.addEventListener(evt, markActivity, { passive: true });
-    }
-    document.addEventListener("visibilitychange", checkInactivity);
-    const interval = window.setInterval(checkInactivity, 30 * 1000);
-
-    return () => {
-      for (const evt of events) {
-        window.removeEventListener(evt, markActivity);
-      }
-      document.removeEventListener("visibilitychange", checkInactivity);
-      window.clearInterval(interval);
-    };
-  }, [updaterState.status]);
 
   const overdueCount = alertTasks.filter((t) => t.daysUntilDue < 0).length;
   const nearOverdueCount = alertTasks.length - overdueCount;
@@ -624,20 +568,6 @@ export function AppShell({
                 {session.role.replace("_", " ")}
               </Badge>
             </div>
-
-            <form action={logoutAction}>
-              <Button
-                type="submit"
-                variant="outline"
-                size="sm"
-                className="h-9 rounded-lg px-2.5 text-xs font-medium text-muted-foreground hover:border-destructive/40 hover:bg-destructive/10 hover:text-destructive"
-                title="Log out"
-                aria-label="Log out"
-              >
-                <LogOut className="size-4" />
-                <span className="hidden md:inline">Log out</span>
-              </Button>
-            </form>
           </div>
         </header>
 
