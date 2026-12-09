@@ -47,6 +47,7 @@ export function CompulsoryUpdateDialog({
   const [hadUpdatePrompt, setHadUpdatePrompt] = React.useState(false);
   const [isStartingDownload, setIsStartingDownload] = React.useState(false);
   const [localError, setLocalError] = React.useState<string | null>(null);
+  const [dismissed, setDismissed] = React.useState(false);
 
   React.useEffect(() => {
     if (
@@ -69,10 +70,11 @@ export function CompulsoryUpdateDialog({
   }, [updaterState.status]);
 
   const isOpen =
-    updaterState.status === "available" ||
-    updaterState.status === "downloading" ||
-    updaterState.status === "downloaded" ||
-    (hadUpdatePrompt && updaterState.status === "error");
+    !dismissed &&
+    (updaterState.status === "available" ||
+      updaterState.status === "downloading" ||
+      updaterState.status === "downloaded" ||
+      (hadUpdatePrompt && updaterState.status === "error"));
 
   if (!isOpen) return null;
 
@@ -209,6 +211,26 @@ export function CompulsoryUpdateDialog({
                 </Button>
               )}
             </div>
+
+            {updaterState.status !== "downloading" && (
+              <div className="flex w-full items-center justify-between gap-2 text-xs">
+                <a
+                  href="https://github.com/devtriplesproduction/MaleeHouse_TaskHub/releases/latest"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-primary hover:underline"
+                >
+                  Download manually
+                </a>
+                <button
+                  type="button"
+                  onClick={() => setDismissed(true)}
+                  className="text-muted-foreground hover:text-foreground hover:underline"
+                >
+                  Remind me later
+                </button>
+              </div>
+            )}
 
             <p className="text-[11px] text-muted-foreground">
               Your local tasks, leads, meetings, and files are preserved

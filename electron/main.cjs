@@ -162,8 +162,12 @@ async function startDesktopApp() {
 }
 
 let silentBackgroundCheck = false;
+let activeUpdaterStatus = "idle";
 
 function runSilentUpdateCheck() {
+  if (activeUpdaterStatus === "downloading" || activeUpdaterStatus === "downloaded") {
+    return;
+  }
   silentBackgroundCheck = true;
   autoUpdater.checkForUpdates().catch(() => {
     silentBackgroundCheck = false;
@@ -177,6 +181,7 @@ function setupAutoUpdater() {
 
   const sendStatus = (payload) => {
     lastStatus = payload;
+    activeUpdaterStatus = payload.status;
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.webContents.send("updater:status", payload);
     }
