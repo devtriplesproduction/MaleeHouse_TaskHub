@@ -33,6 +33,9 @@ function formatUpdaterError(raw?: string): string {
   ) {
     return "Could not connect to GitHub. Please check your internet connection.";
   }
+  if (raw.includes("ERR_HTTP2_PROTOCOL_ERROR")) {
+    return "Download connection to GitHub was interrupted (HTTP/2 error). Please try again.";
+  }
   // Strip verbose HTTP response headers/cookies if present
   const withoutHeaders = raw.split(/\s*Headers:\s*\{/i)[0] ?? raw;
   const firstLine = (withoutHeaders.split(/\r?\n/)[0] ?? withoutHeaders).trim();

@@ -8,6 +8,9 @@ const path = require("node:path");
 
 let mainWindow = null;
 
+// Prevent net::ERR_HTTP2_PROTOCOL_ERROR when electron-updater downloads from GitHub CDN
+app.commandLine.appendSwitch("disable-http2");
+
 function getFreePort() {
   return new Promise((resolve, reject) => {
     const srv = net.createServer();
@@ -258,15 +261,27 @@ function setupAutoUpdater() {
     if (!app.isPackaged) {
       return { ok: false, error: "Not packaged." };
     }
-    try {
-      sendStatus({ status: "downloading", progress: 0 });
-      await autoUpdater.downloadUpdate();
-      return { ok: true };
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      sendStatus({ status: "error", error: msg });
-      return { ok: false, error: msg };
+    const maxAttempts = 2;
+    for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        sendStatus({ status: "downloading", progress: 0 });
+        await autoUpdater.downloadUpdate();
+        return { ok: true };
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        const isTransient =
+          msg.includes("ERR_HTTP2_PROTOCOL_ERROR") ||
+          msg.includes("ECONNRESET") ||
+          msg.includes("ETIMEDOUT");
+        if (attempt < maxAttempts && isTransient) {
+          await new Promise((r) => setTimeout(r, 1000));
+          continue;
+        }
+        sendStatus({ status: "error", error: msg });
+        return { ok: false, error: msg };
+      }
     }
+    return { ok: false, error: "Update download failed." };
   });
 
   ipcMain.handle("updater:install", () => {

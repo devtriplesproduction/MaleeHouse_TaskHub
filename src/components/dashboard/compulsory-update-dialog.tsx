@@ -28,6 +28,9 @@ function formatError(raw?: string): string {
   ) {
     return "Could not connect to GitHub. Please check your internet connection and retry.";
   }
+  if (raw.includes("ERR_HTTP2_PROTOCOL_ERROR")) {
+    return "Download connection to GitHub was interrupted (HTTP/2 error). Please click Retry Update.";
+  }
   const firstLine = raw.split(/\r?\n/)[0] ?? raw;
   return firstLine.length > 160 ? `${firstLine.slice(0, 160)}...` : firstLine;
 }
