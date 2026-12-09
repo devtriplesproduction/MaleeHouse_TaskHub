@@ -43,6 +43,7 @@ function formatUpdaterError(raw?: string): string {
   return firstLine.length > 180 ? `${firstLine.slice(0, 180)}...` : firstLine;
 }
 
+// Software update card for checking, downloading, and installing desktop releases
 export function SoftwareUpdateCard() {
   const [isDesktop, setIsDesktop] = React.useState(false);
   const [currentVersion, setCurrentVersion] = React.useState<string>("");
