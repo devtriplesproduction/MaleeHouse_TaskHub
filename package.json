@@ -1,0 +1,119 @@
+{
+  "name": "maleehouse-taskhub",
+  "version": "0.1.8",
+  "private": true,
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build --webpack",
+    "start": "next start",
+    "lint": "eslint",
+    "seed": "tsx src/lib/db/seed.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "desktop:prepare": "node scripts/prepare-electron.cjs",
+    "desktop:exe": "electron-builder --win nsis",
+    "desktop:release": "npm run build && npm run desktop:prepare && electron-builder --win nsis --publish always"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.0.0",
+    "@hookform/resolvers": "^5.0.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "dayjs": "^1.11.13",
+    "electron-updater": "^6.8.11",
+    "jspdf": "^4.2.1",
+    "jspdf-autotable": "^5.0.9",
+    "lucide-react": "^0.511.0",
+    "next": "^16.0.0",
+    "next-themes": "^0.4.6",
+    "nextjs-toploader": "^3.9.17",
+    "react": "^19.0.0",
+    "react-day-picker": "^9.7.0",
+    "react-dom": "^19.0.0",
+    "react-hook-form": "^7.56.4",
+    "recharts": "^3.11.3",
+    "sonner": "^2.0.3",
+    "tailwind-merge": "^3.3.0",
+    "xlsx": "^0.18.5",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.0",
+    "@testing-library/react": "^16.3.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.4.1",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "eslint": "^9.0.0",
+    "eslint-config-next": "^16.0.0",
+    "jsdom": "^26.1.0",
+    "tailwindcss": "^4.1.0",
+    "tsx": "^4.23.15",
+    "tw-animate-css": "^1.3.0",
+    "typescript": "^5.8.0",
+    "vitest": "^3.1.4"
+  },
+  "build": {
+    "appId": "com.maleehouse.taskhub",
+    "productName": "MaleeHouse TaskHub",
+    "directories": {
+      "output": "dist"
+    },
+    "afterPack": "./scripts/after-pack.cjs",
+    "files": [
+      "electron/main.cjs",
+      "electron/preload.cjs",
+      "package.json",
+      "!node_modules/**/*",
+      "node_modules/argparse/**/*",
+      "node_modules/builder-util-runtime/**/*",
+      "node_modules/debug/**/*",
+      "node_modules/electron-updater/**/*",
+      "node_modules/fs-extra/**/*",
+      "node_modules/graceful-fs/**/*",
+      "node_modules/js-yaml/**/*",
+      "node_modules/jsonfile/**/*",
+      "node_modules/lazy-val/**/*",
+      "node_modules/lodash.escaperegexp/**/*",
+      "node_modules/lodash.isequal/**/*",
+      "node_modules/ms/**/*",
+      "node_modules/sax/**/*",
+      "node_modules/semver/**/*",
+      "node_modules/tiny-typed-emitter/**/*",
+      "node_modules/universalify/**/*"
+    ],
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "devtriplesproduction",
+        "repo": "MaleeHouse_TaskHub",
+        "releaseType": "release"
+      }
+    ],
+    "extraResources": [
+      {
+        "from": ".next/standalone",
+        "to": "standalone"
+      },
+      {
+        "from": "electron/seed-data",
+        "to": "seed-data"
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "electron/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "MaleeHouse TaskHub",
+      "artifactName": "MaleeHouse-TaskHub-Setup.exe"
+    }
+  }
+}
