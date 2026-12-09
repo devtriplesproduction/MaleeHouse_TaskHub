@@ -36,6 +36,9 @@ function formatUpdaterError(raw?: string): string {
   if (raw.includes("ERR_HTTP2_PROTOCOL_ERROR")) {
     return "Download connection to GitHub was interrupted (HTTP/2 error). Please try again.";
   }
+  if (raw.includes("ERR_CONTENT_LENGTH_MISMATCH")) {
+    return "Download was interrupted before completing. Please click Check for Updates and try again.";
+  }
   // Strip verbose HTTP response headers/cookies if present
   const withoutHeaders = raw.split(/\s*Headers:\s*\{/i)[0] ?? raw;
   const firstLine = (withoutHeaders.split(/\r?\n/)[0] ?? withoutHeaders).trim();

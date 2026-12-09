@@ -31,6 +31,9 @@ function formatError(raw?: string): string {
   if (raw.includes("ERR_HTTP2_PROTOCOL_ERROR")) {
     return "Download connection to GitHub was interrupted (HTTP/2 error). Please click Retry Update.";
   }
+  if (raw.includes("ERR_CONTENT_LENGTH_MISMATCH")) {
+    return "Download was interrupted before completing. Please click Retry Update or Download manually.";
+  }
   const firstLine = raw.split(/\r?\n/)[0] ?? raw;
   return firstLine.length > 160 ? `${firstLine.slice(0, 160)}...` : firstLine;
 }

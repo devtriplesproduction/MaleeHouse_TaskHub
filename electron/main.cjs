@@ -162,6 +162,7 @@ async function startDesktopApp() {
 }
 
 let silentBackgroundCheck = false;
+let suppressDownloadError = false;
 let activeUpdaterStatus = "idle";
 
 function runSilentUpdateCheck() {
@@ -235,6 +236,9 @@ function setupAutoUpdater() {
       silentBackgroundCheck = false;
       return;
     }
+    if (suppressDownloadError) {
+      return;
+    }
     sendStatus({
       status: "error",
       error: err instanceof Error ? err.message : String(err),
@@ -266,20 +270,27 @@ function setupAutoUpdater() {
     if (!app.isPackaged) {
       return { ok: false, error: "Not packaged." };
     }
-    const maxAttempts = 2;
+    const maxAttempts = 3;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+      suppressDownloadError = attempt < maxAttempts;
       try {
         sendStatus({ status: "downloading", progress: 0 });
         await autoUpdater.downloadUpdate();
+        suppressDownloadError = false;
         return { ok: true };
       } catch (err) {
+        suppressDownloadError = false;
         const msg = err instanceof Error ? err.message : String(err);
         const isTransient =
           msg.includes("ERR_HTTP2_PROTOCOL_ERROR") ||
+          msg.includes("ERR_CONTENT_LENGTH_MISMATCH") ||
+          msg.includes("ERR_CONNECTION_RESET") ||
+          msg.includes("ERR_CONNECTION_CLOSED") ||
+          msg.includes("ERR_INCOMPLETE_CHUNKED_ENCODING") ||
           msg.includes("ECONNRESET") ||
           msg.includes("ETIMEDOUT");
         if (attempt < maxAttempts && isTransient) {
-          await new Promise((r) => setTimeout(r, 1000));
+          await new Promise((r) => setTimeout(r, 1500));
           continue;
         }
         sendStatus({ status: "error", error: msg });
