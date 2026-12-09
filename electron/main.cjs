@@ -259,6 +259,7 @@ function setupAutoUpdater() {
       return { ok: false, error: "Not packaged." };
     }
     try {
+      sendStatus({ status: "downloading", progress: 0 });
       await autoUpdater.downloadUpdate();
       return { ok: true };
     } catch (err) {

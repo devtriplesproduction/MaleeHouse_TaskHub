@@ -42,6 +42,8 @@ export function CompulsoryUpdateDialog({
   currentVersion,
 }: CompulsoryUpdateDialogProps) {
   const [hadUpdatePrompt, setHadUpdatePrompt] = React.useState(false);
+  const [isStartingDownload, setIsStartingDownload] = React.useState(false);
+  const [localError, setLocalError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     if (
@@ -50,6 +52,16 @@ export function CompulsoryUpdateDialog({
       updaterState.status === "downloaded"
     ) {
       setHadUpdatePrompt(true);
+    }
+    if (
+      updaterState.status === "downloading" ||
+      updaterState.status === "downloaded" ||
+      updaterState.status === "error"
+    ) {
+      setIsStartingDownload(false);
+    }
+    if (updaterState.status === "downloading" || updaterState.status === "downloaded") {
+      setLocalError(null);
     }
   }, [updaterState.status]);
 
@@ -65,8 +77,21 @@ export function CompulsoryUpdateDialog({
 
   const handleDownload = async () => {
     const bridge = window.electronUpdater;
-    if (!bridge) return;
-    await bridge.downloadUpdate();
+    if (!bridge || isStartingDownload) return;
+    setIsStartingDownload(true);
+    setLocalError(null);
+    try {
+      const res = await bridge.downloadUpdate();
+      if (res && !res.ok) {
+        setLocalError(res.error ?? "Unable to start update download.");
+      }
+    } catch (err) {
+      setLocalError(
+        err instanceof Error ? err.message : "Unable to start update download."
+      );
+    } finally {
+      setIsStartingDownload(false);
+    }
   };
 
   const handleInstall = async () => {
@@ -129,11 +154,11 @@ export function CompulsoryUpdateDialog({
               </div>
             )}
 
-            {updaterState.status === "error" && (
+            {(updaterState.status === "error" || localError) && (
               <div className="flex w-full items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-left text-xs text-destructive">
                 <AlertCircle className="mt-0.5 size-4 shrink-0" />
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                  {formatError(updaterState.error)}
+                  {formatError(localError ?? updaterState.error)}
                 </span>
               </div>
             )}
@@ -144,12 +169,22 @@ export function CompulsoryUpdateDialog({
                 <Button
                   type="button"
                   className="w-full"
+                  disabled={isStartingDownload}
                   onClick={() => void handleDownload()}
                 >
-                  <Download className="size-4" />
-                  {updaterState.status === "error"
-                    ? "Retry Update"
-                    : "Update Software"}
+                  {isStartingDownload ? (
+                    <>
+                      <Loader2 className="size-4 animate-spin" />
+                      Starting Download...
+                    </>
+                  ) : (
+                    <>
+                      <Download className="size-4" />
+                      {updaterState.status === "error" || localError
+                        ? "Retry Update"
+                        : "Update Software"}
+                    </>
+                  )}
                 </Button>
               )}
 
