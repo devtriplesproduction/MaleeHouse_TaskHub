@@ -154,7 +154,13 @@ export async function getCompanyDashboardData(
       pending: deptTasks.filter((t) => t.status === "pending").length,
       inProgress: deptTasks.filter((t) => t.status === "in_progress").length,
       completed: deptTasks.filter((t) => t.status === "completed").length,
+      onHold: deptTasks.filter((t) => t.status === "on_hold").length,
       overdue: deptTasks.filter((t) => t.isOverdue).length,
+      monthlyTrends: groupTasksByFinancialYearMonth(
+        deptTasks,
+        fyStartYear,
+        settings.financialYearStartMonth
+      ),
     };
   });
 

@@ -26,11 +26,13 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { AppDialog, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AppMultiSelect } from "@/components/ui/multi-select";
 import { AppSelect } from "@/components/ui/select";
 import type {
   ActionItem,
   Category,
   Department,
+  Employee,
   Meeting,
   SafeUser,
   TaskPriority,
@@ -43,6 +45,7 @@ interface DepartmentMeetingsClientProps {
   meetings: Meeting[];
   actionItems: ActionItem[];
   users: SafeUser[];
+  employees?: Employee[];
   userRole: "admin" | "department_head" | "employee";
 }
 
@@ -52,6 +55,7 @@ export function DepartmentMeetingsClient({
   meetings,
   actionItems,
   users,
+  employees = [],
   userRole,
 }: DepartmentMeetingsClientProps) {
   const router = useRouter();
@@ -74,6 +78,20 @@ export function DepartmentMeetingsClient({
   );
   const [convStatus, setConvStatus] = React.useState<TaskStatus>("pending");
   const [convPriority, setConvPriority] = React.useState<TaskPriority>("medium");
+  const [convResponsiblePersons, setConvResponsiblePersons] = React.useState<
+    string[]
+  >([]);
+
+  const employeeOptions = React.useMemo(
+    () =>
+      employees
+        .filter((emp) => emp.isActive !== false)
+        .map((emp) => ({
+          value: emp.name,
+          label: emp.designation ? `${emp.name} (${emp.designation})` : emp.name,
+        })),
+    [employees]
+  );
 
   const userMap = new Map(users.map((u) => [u.id, u.name]));
 
@@ -89,10 +107,10 @@ export function DepartmentMeetingsClient({
     });
     if (res.ok) {
       setNewActionDesc((prev) => ({ ...prev, [meetingId]: "" }));
-      toast.success("Action item added");
+      toast.success("Meeting note added");
       router.refresh();
     } else {
-      toast.error(res.error ?? "Failed to add action item");
+      toast.error(res.error ?? "Failed to add meeting note");
     }
   };
 
@@ -103,6 +121,7 @@ export function DepartmentMeetingsClient({
     setConvDueDate(item.dueDate || dayjs().format("YYYY-MM-DD"));
     setConvStatus("pending");
     setConvPriority("medium");
+    setConvResponsiblePersons([]);
   };
 
   const handleConvertSubmit = async (e: React.FormEvent) => {
@@ -116,6 +135,10 @@ export function DepartmentMeetingsClient({
       actionItemId: convertingItem.id,
       categoryId: convTaskType === "category" ? convCategoryId : "",
       ownerId: null,
+      responsiblePerson:
+        convResponsiblePersons.length > 0
+          ? convResponsiblePersons.join(", ")
+          : undefined,
       dueDate: convDueDate || undefined,
       status: convStatus,
       priority: convPriority,
@@ -157,7 +180,7 @@ export function DepartmentMeetingsClient({
               Back to {department.name}
             </Link>
             <h1 className="text-xl font-bold tracking-tight sm:text-2xl">
-              {department.name} — Meetings &amp; Action Items
+              {department.name} — Meetings &amp; Meeting Notes
             </h1>
           </div>
         </div>
@@ -222,10 +245,10 @@ export function DepartmentMeetingsClient({
                     </div>
                   </div>
 
-                  {/* Action Items */}
+                  {/* Meeting Notes */}
                   <div className="space-y-2">
                     <h4 className="text-sm font-semibold">
-                      Action Items ({items.length})
+                      Meeting Notes ({items.length})
                     </h4>
 
                     {items.length > 0 && (
@@ -297,7 +320,7 @@ export function DepartmentMeetingsClient({
                             [mtg.id]: e.target.value,
                           }))
                         }
-                        placeholder="Add an action item from this meeting..."
+                        placeholder="Add a meeting note..."
                       />
                       <Button type="submit" size="sm" variant="secondary">
                         <Plus className="size-4" />
@@ -316,17 +339,18 @@ export function DepartmentMeetingsClient({
         open={meetingDialogOpen}
         onOpenChange={setMeetingDialogOpen}
         departments={[department]}
+        employees={employees}
         defaultDepartmentId={department.id}
         onSaved={() => router.refresh()}
       />
 
-      {/* Convert Action Item to Task Dialog */}
+      {/* Convert Meeting Note to Task Dialog */}
       <AppDialog
         open={Boolean(convertingItem)}
         onOpenChange={(open) => {
           if (!open) setConvertingItem(null);
         }}
-        title="Convert Action Item to Task"
+        title="Convert Meeting Note to Task"
       >
         <form onSubmit={handleConvertSubmit} className="mt-4 space-y-4">
           <div className="rounded-md border bg-muted/40 p-3 text-sm font-medium">
@@ -413,6 +437,20 @@ export function DepartmentMeetingsClient({
                 ]}
               />
             </div>
+          </div>
+
+          <div>
+            <Label htmlFor="conv-responsible">Responsible Person(s)</Label>
+            <AppMultiSelect
+              id="conv-responsible"
+              side="top"
+              values={convResponsiblePersons}
+              onValuesChange={setConvResponsiblePersons}
+              options={employeeOptions}
+              placeholder="Select responsible person(s)..."
+              searchPlaceholder="Search employees..."
+              emptyText="No employees added in Settings yet"
+            />
           </div>
 
           <DialogFooter>

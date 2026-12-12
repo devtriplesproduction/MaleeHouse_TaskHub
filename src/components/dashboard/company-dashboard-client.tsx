@@ -4,32 +4,36 @@ import * as React from "react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import dayjs from "dayjs";
 import {
-  AlertTriangle,
+  ArrowUpRight,
   BarChart3,
+  Briefcase,
   CalendarDays,
-  CheckCircle2,
-  Clock,
+  Download,
+  Handshake,
   LayoutDashboard,
-  ListTodo,
-  PauseCircle,
+  Lightbulb,
+  Megaphone,
   Plus,
   Users,
+  Wallet,
 } from "lucide-react";
 
+import { getDepartmentChartVariant } from "@/components/dashboard/department-chart";
 import { MeetingFormDialog } from "@/components/meetings/meeting-form-dialog";
 import { TaskFormDialog } from "@/components/tasks/task-form-dialog";
+import { Button } from "@/components/ui/button";
+import { downloadOrgTreeTasksPdf } from "@/lib/utils/org-tree-pdf";
 
-const MonthlyTrendChart = dynamic(
+const DepartmentChart = dynamic(
   () =>
-    import("@/components/dashboard/monthly-trend-chart").then(
-      (mod) => mod.MonthlyTrendChart
+    import("@/components/dashboard/department-chart").then(
+      (mod) => mod.DepartmentChart
     ),
   {
     ssr: false,
     loading: () => (
-      <div className="flex h-[260px] items-center justify-center text-xs text-muted-foreground">
+      <div className="flex h-[210px] items-center justify-center text-xs text-muted-foreground">
         Loading chart...
       </div>
     ),
@@ -63,8 +67,6 @@ import type {
   SafeUser,
   TaskWithComputed,
 } from "@/types/domain";
-
-type KpiKey = "pending" | "on_hold" | "in_progress" | "completed" | "overdue";
 
 interface DashboardTaskItem extends TaskWithComputed {
   departmentName: string;
@@ -101,7 +103,9 @@ interface CompanyDashboardClientProps {
     pending: number;
     inProgress: number;
     completed: number;
+    onHold: number;
     overdue: number;
+    monthlyTrends: MonthlyTaskSummary[];
   }>;
   marketingLeads?: {
     total: number;
@@ -114,6 +118,15 @@ interface CompanyDashboardClientProps {
     recentLeads: Lead[];
   } | null;
 }
+
+const DEPT_ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
+  wallet: Wallet,
+  users: Users,
+  megaphone: Megaphone,
+  briefcase: Briefcase,
+  lightbulb: Lightbulb,
+  handshake: Handshake,
+};
 
 const LEAD_STAGE_LABEL: Record<LeadStatus, string> = {
   lead_created: "New Lead",
@@ -134,88 +147,57 @@ export function CompanyDashboardClient({
   users,
   employees = [],
   canAssign,
-  summary,
-  monthlyTrends,
   tasks = [],
-  upcomingTasks,
+  departmentStats,
   marketingLeads,
 }: CompanyDashboardClientProps) {
   const router = useRouter();
   const [taskDialogOpen, setTaskDialogOpen] = React.useState(false);
   const [meetingDialogOpen, setMeetingDialogOpen] = React.useState(false);
-  const [selectedKpi, setSelectedKpi] = React.useState<KpiKey | null>(null);
+  const [exportingPdf, setExportingPdf] = React.useState(false);
 
-  const kpiCards: Array<{
-    key: KpiKey;
-    label: string;
-    cardTitle: string;
-    count: number;
-    valueClass?: string;
-    iconBgClass: string;
-    icon: React.ComponentType<{ className?: string }>;
-  }> = [
-    {
-      key: "pending",
-      label: "Pending",
-      cardTitle: "Pending Tasks",
-      count: summary.pending,
-      iconBgClass: "bg-amber-500/10 text-amber-600 dark:text-amber-400",
-      icon: ListTodo,
-    },
-    {
-      key: "on_hold",
-      label: "On Hold",
-      cardTitle: "On Hold Tasks",
-      count: summary.onHold,
-      iconBgClass: "bg-muted text-muted-foreground",
-      icon: PauseCircle,
-    },
-    {
-      key: "in_progress",
-      label: "In Progress",
-      cardTitle: "In Progress Tasks",
-      count: summary.inProgress,
-      iconBgClass: "bg-secondary text-foreground",
-      icon: Clock,
-    },
-    {
-      key: "completed",
-      label: "Completed",
-      cardTitle: "Completed Tasks",
-      count: summary.completed,
-      iconBgClass: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-      icon: CheckCircle2,
-    },
-    {
-      key: "overdue",
-      label: "Overdue",
-      cardTitle: "Overdue Tasks",
-      count: summary.overdue,
-      valueClass: "text-destructive",
-      iconBgClass: "bg-destructive/10 text-destructive",
-      icon: AlertTriangle,
-    },
-  ];
-
-  const activeKpiMeta = kpiCards.find((k) => k.key === selectedKpi) ?? null;
-  const displayedTasks = React.useMemo(() => {
-    if (!selectedKpi) return upcomingTasks;
-    if (selectedKpi === "overdue") {
-      return tasks.filter((t) => t.isOverdue);
+  const selectedCompanyName = React.useMemo(() => {
+    if (!selectedCompanyId || selectedCompanyId === "all") {
+      return "All Companies";
     }
-    return tasks.filter((t) => t.status === selectedKpi);
-  }, [selectedKpi, tasks, upcomingTasks]);
+    return (
+      companies.find((c) => c.id === selectedCompanyId)?.name ?? "All Companies"
+    );
+  }, [companies, selectedCompanyId]);
 
-  const updateFilters = (
-    nextFy: number,
-    nextDept: string,
-    nextCompany: string
-  ) => {
+  const selectedFyLabel = React.useMemo(
+    () =>
+      fyOptions.find((opt) => opt.startYear === fyStartYear)?.label ??
+      String(fyStartYear),
+    [fyOptions, fyStartYear]
+  );
+
+  const handleDownloadOrgPdf = async () => {
+    setExportingPdf(true);
+    try {
+      await downloadOrgTreeTasksPdf({
+        companyName: selectedCompanyName,
+        selectedCompanyId,
+        fyLabel: selectedFyLabel,
+        departments: displayedDepartmentStats.map((s) => s.department),
+        categories,
+        tasks,
+      });
+    } finally {
+      setExportingPdf(false);
+    }
+  };
+
+  const displayedDepartmentStats = React.useMemo(() => {
+    if (selectedDepartmentId === "all") return departmentStats;
+    return departmentStats.filter(
+      (item) => item.department.id === selectedDepartmentId
+    );
+  }, [departmentStats, selectedDepartmentId]);
+
+  const updateFilters = (nextFy: number, nextCompany: string) => {
     const params = new URLSearchParams();
     params.set("fy", String(nextFy));
-    if (nextDept && nextDept !== "all") {
-      params.set("dept", nextDept);
-    }
     if (nextCompany && nextCompany !== "all") {
       params.set("company", nextCompany);
     }
@@ -245,7 +227,7 @@ export function CompanyDashboardClient({
             aria-label="Select Financial Year"
             value={String(fyStartYear)}
             onValueChange={(val) =>
-              updateFilters(Number(val), selectedDepartmentId, selectedCompanyId)
+              updateFilters(Number(val), selectedCompanyId)
             }
             className="w-36 bg-card text-xs font-medium"
             options={fyOptions.map((opt) => ({
@@ -254,181 +236,148 @@ export function CompanyDashboardClient({
             }))}
           />
 
-          {companies.length > 0 && (
-            <AppSelect
-              aria-label="Filter by Company"
-              value={selectedCompanyId}
-              onValueChange={(val) =>
-                updateFilters(fyStartYear, selectedDepartmentId, val)
-              }
-              className="w-48 bg-card text-xs font-medium"
-              options={[
-                { value: "all", label: "All Companies" },
-                ...companies.map((c) => ({
-                  value: c.id,
-                  label: c.code ? `${c.name} (${c.code})` : c.name,
-                })),
-              ]}
-            />
-          )}
-
           <AppSelect
-            aria-label="Filter by Department"
-            value={selectedDepartmentId}
-            onValueChange={(val) =>
-              updateFilters(fyStartYear, val, selectedCompanyId)
-            }
+            aria-label="Filter by Company"
+            value={selectedCompanyId}
+            onValueChange={(val) => updateFilters(fyStartYear, val)}
             className="w-48 bg-card text-xs font-medium"
             options={[
-              { value: "all", label: "All Departments" },
-              ...visibleDepartments.map((d) => ({
-                value: d.id,
-                label: d.name,
+              { value: "all", label: "All Companies" },
+              ...companies.map((c) => ({
+                value: c.id,
+                label: c.code ? `${c.name} (${c.code})` : c.name,
               })),
             ]}
           />
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleDownloadOrgPdf}
+            disabled={exportingPdf}
+            className="h-9 gap-1.5 rounded-xl bg-card text-xs font-medium"
+          >
+            <Download className="size-3.5" />
+            {exportingPdf ? "Generating..." : "Download PDF"}
+          </Button>
         </div>
       </div>
 
-      {/* Task-Based Summary Cards (Section 3) */}
-      <section className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-5">
-        {kpiCards.map((kpi) => {
-          const Icon = kpi.icon;
-          const isSelected = selectedKpi === kpi.key;
-          return (
-            <button
-              key={kpi.key}
-              type="button"
-              aria-pressed={isSelected}
-              onClick={() =>
-                setSelectedKpi((prev) => (prev === kpi.key ? null : kpi.key))
-              }
-              className="text-left cursor-pointer"
-            >
-              <Card
-                className={`transition-all hover:-translate-y-0.5 hover:bg-accent/25 ${
-                  isSelected
-                    ? "border-primary/70 bg-accent/30 ring-2 ring-primary/40"
-                    : ""
-                }`}
-              >
-                <CardContent className="flex items-center justify-between p-5">
-                  <div>
-                    <p className="text-xs font-medium text-muted-foreground">
-                      {kpi.label}
-                    </p>
-                    <p
-                      className={`mt-1 text-3xl font-bold ${
-                        kpi.valueClass ?? ""
-                      }`}
-                    >
-                      {kpi.count}
-                    </p>
-                  </div>
-                  <div
-                    className={`flex size-11 items-center justify-center rounded-xl ${kpi.iconBgClass}`}
-                  >
-                    <Icon className="size-6" />
-                  </div>
-                </CardContent>
-              </Card>
-            </button>
-          );
-        })}
-      </section>
-
-      {/* Bottom Section (Trend Chart, Upcoming Tasks, Horizontal Quick Actions) */}
+      {/* Main Content (Department Dashboards, Leads, Quick Actions) */}
       <section className="grid grid-cols-1 gap-5 lg:grid-cols-12">
-        {/* Monthly Task Trends */}
-        <Card className="overflow-hidden lg:col-span-7">
-          <div className="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-3 text-foreground">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <BarChart3 className="size-4" />
-              Monthly Task Trends
-            </div>
-            <Link
-              href="/reports"
-              className="text-xs font-medium text-muted-foreground hover:text-foreground"
-            >
-              View Details →
-            </Link>
-          </div>
-          <CardContent className="p-4">
-            <MonthlyTrendChart data={monthlyTrends} />
-          </CardContent>
-        </Card>
+        {/* Department-Wise Dashboards & Charts */}
+        {displayedDepartmentStats.length > 0 && (
+          <div className="lg:col-span-12">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+              {displayedDepartmentStats.map((stat, index) => {
+                const DeptIcon =
+                  DEPT_ICON_MAP[stat.department.icon] ?? Briefcase;
+                const chartVariant = getDepartmentChartVariant(
+                  stat.department.slug,
+                  index
+                );
+                const deptMetrics = [
+                  {
+                    label: "Pending",
+                    value: stat.pending,
+                    className: "text-amber-600 dark:text-amber-400",
+                  },
+                  {
+                    label: "In Progress",
+                    value: stat.inProgress,
+                    className: "text-foreground",
+                  },
+                  {
+                    label: "Completed",
+                    value: stat.completed,
+                    className: "text-emerald-600 dark:text-emerald-400",
+                  },
+                  {
+                    label: "On Hold",
+                    value: stat.onHold,
+                    className: "text-muted-foreground",
+                  },
+                  {
+                    label: "Overdue",
+                    value: stat.overdue,
+                    className:
+                      stat.overdue > 0
+                        ? "text-destructive"
+                        : "text-muted-foreground",
+                  },
+                ];
 
-        {/* Upcoming / Selected KPI Tasks */}
-        <Card className="overflow-hidden lg:col-span-5">
-          <div className="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-3 text-foreground">
-            <div className="flex items-center gap-2 text-sm font-semibold">
-              <CheckCircle2 className="size-4" />
-              {activeKpiMeta ? activeKpiMeta.cardTitle : "Upcoming Tasks"}
-            </div>
-            <div className="flex items-center gap-3">
-              {selectedKpi && (
-                <button
-                  type="button"
-                  onClick={() => setSelectedKpi(null)}
-                  className="cursor-pointer text-xs font-medium text-muted-foreground hover:text-foreground"
-                >
-                  Clear
-                </button>
-              )}
-              <Link
-                href="/calendar"
-                className="text-xs font-medium text-muted-foreground hover:text-foreground"
-              >
-                View All →
-              </Link>
-            </div>
-          </div>
-          <CardContent className="max-h-[300px] divide-y overflow-y-auto p-0">
-            {displayedTasks.length === 0 ? (
-              <p className="p-6 text-center text-sm text-muted-foreground">
-                No{" "}
-                {activeKpiMeta
-                  ? activeKpiMeta.cardTitle.toLowerCase()
-                  : "upcoming tasks"}{" "}
-                for the selected filter.
-              </p>
-            ) : (
-              displayedTasks.map((task) => (
-                <div
-                  key={task.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span
-                      className={`h-7 w-1 shrink-0 rounded-full ${
-                        task.isOverdue ? "bg-destructive" : "bg-primary/60"
-                      }`}
-                    />
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold">
-                        {task.title}
-                      </p>
-                      <p className="truncate text-[11px] text-muted-foreground">
-                        {task.departmentName} • {task.assigneeName}
-                      </p>
+                return (
+                  <Card key={stat.department.id} className="overflow-hidden">
+                    <div className="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-3 text-foreground">
+                      <div className="flex min-w-0 items-center gap-2.5">
+                        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-foreground">
+                          <DeptIcon className="size-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="truncate text-sm font-semibold">
+                              {stat.department.name}
+                            </span>
+                            <span className="shrink-0 rounded-full bg-secondary px-2 py-0.5 text-[10px] font-semibold text-secondary-foreground">
+                              {stat.total} {stat.total === 1 ? "task" : "tasks"}
+                            </span>
+                          </div>
+                          {stat.department.subtitle && (
+                            <p className="truncate text-[11px] text-muted-foreground">
+                              {stat.department.subtitle}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                      <Link
+                        href={`/${stat.department.slug}`}
+                        className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                      >
+                        Open
+                        <ArrowUpRight className="size-3.5" />
+                      </Link>
                     </div>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                      task.isOverdue
-                        ? "bg-destructive/15 text-destructive"
-                        : "bg-secondary text-secondary-foreground"
-                    }`}
-                  >
-                    {task.dueDate ? dayjs(task.dueDate).format("DD MMM") : "—"}
-                  </span>
-                </div>
-              ))
-            )}
-          </CardContent>
-        </Card>
 
-        {/* Marketing Leads Overview (only when Marketing / Network is selected) */}
+                    <CardContent className="space-y-4 p-4">
+                      <div className="grid grid-cols-5 gap-2">
+                        {deptMetrics.map((m) => (
+                          <div
+                            key={m.label}
+                            className="rounded-lg border border-border/70 bg-muted/25 px-2.5 py-2 text-center"
+                          >
+                            <p className="truncate text-[10px] font-medium text-muted-foreground">
+                              {m.label}
+                            </p>
+                            <p className={`mt-0.5 text-base font-bold ${m.className}`}>
+                              {m.value}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+
+                      <DepartmentChart
+                        variant={chartVariant}
+                        monthlyTrends={stat.monthlyTrends}
+                        counts={{
+                          pending: stat.pending,
+                          inProgress: stat.inProgress,
+                          completed: stat.completed,
+                          onHold: stat.onHold,
+                          overdue: stat.overdue,
+                        }}
+                        heightClassName="h-[210px] w-full"
+                      />
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Marketing Leads Overview (above Quick Actions) */}
         {marketingLeads && (
           <Card className="overflow-hidden lg:col-span-12">
             <div className="flex items-center justify-between border-b border-border bg-muted/50 px-4 py-3 text-foreground">
@@ -652,6 +601,7 @@ export function CompanyDashboardClient({
         open={meetingDialogOpen}
         onOpenChange={setMeetingDialogOpen}
         departments={visibleDepartments}
+        employees={employees}
         onSaved={() => router.refresh()}
       />
     </div>

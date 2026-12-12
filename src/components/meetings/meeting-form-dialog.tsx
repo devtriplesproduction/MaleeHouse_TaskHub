@@ -13,18 +13,17 @@ import { DatePicker } from "@/components/ui/date-picker";
 import { AppDialog, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { AppMultiSelect } from "@/components/ui/multi-select";
 import { AppSelect } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import type { Department } from "@/types/domain";
+import type { Department, Employee } from "@/types/domain";
 
 const meetingFormSchema = z.object({
   departmentId: z.string().min(1, "Department is required."),
   title: z.string().trim().min(2, "Meeting title is required.").max(180),
   date: z.string().min(1, "Meeting date is required."),
-  attendeesText: z.string().optional(),
+  attendees: z.array(z.string()).optional(),
   agenda: z.string().trim().max(2000).optional(),
-  discussionNotes: z.string().trim().max(4000).optional(),
-  decisions: z.string().trim().max(2000).optional(),
 });
 
 type MeetingFormValues = z.infer<typeof meetingFormSchema>;
@@ -33,6 +32,7 @@ interface MeetingFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   departments: Department[];
+  employees?: Employee[];
   defaultDepartmentId?: string;
   onSaved?: () => void;
 }
@@ -41,6 +41,7 @@ export function MeetingFormDialog({
   open,
   onOpenChange,
   departments,
+  employees = [],
   defaultDepartmentId,
   onSaved,
 }: MeetingFormDialogProps) {
@@ -59,15 +60,25 @@ export function MeetingFormDialog({
       departmentId: initialDeptId,
       title: "",
       date: dayjs().format("YYYY-MM-DD"),
-      attendeesText: "",
+      attendees: [],
       agenda: "",
-      discussionNotes: "",
-      decisions: "",
     },
   });
 
   const selectedDeptId = useWatch({ control, name: "departmentId" });
   const meetingDate = useWatch({ control, name: "date" });
+  const selectedAttendees = useWatch({ control, name: "attendees" }) ?? [];
+
+  const attendeeOptions = React.useMemo(
+    () =>
+      employees
+        .filter((emp) => emp.isActive !== false)
+        .map((emp) => ({
+          value: emp.name,
+          label: emp.designation ? `${emp.name} (${emp.designation})` : emp.name,
+        })),
+    [employees]
+  );
 
   React.useEffect(() => {
     if (open) {
@@ -75,28 +86,21 @@ export function MeetingFormDialog({
         departmentId: initialDeptId,
         title: "",
         date: dayjs().format("YYYY-MM-DD"),
-        attendeesText: "",
+        attendees: [],
         agenda: "",
-        discussionNotes: "",
-        decisions: "",
       });
     }
   }, [open, initialDeptId, reset]);
 
   const onSubmit = async (values: MeetingFormValues) => {
-    const attendees = (values.attendeesText ?? "")
-      .split(",")
-      .map((s) => s.trim())
-      .filter(Boolean);
-
     const res = await createMeetingAction({
       departmentId: values.departmentId,
       title: values.title,
       date: values.date,
-      attendees,
+      attendees: values.attendees ?? [],
       agenda: values.agenda ?? "",
-      discussionNotes: values.discussionNotes ?? "",
-      decisions: values.decisions ?? "",
+      discussionNotes: "",
+      decisions: "",
     });
 
     if (!res.ok) {
@@ -180,11 +184,17 @@ export function MeetingFormDialog({
         </div>
 
         <div className="space-y-1.5">
-          <Label htmlFor="mtg-attendees">Attendees (comma-separated)</Label>
-          <Input
+          <Label htmlFor="mtg-attendees">Attendees</Label>
+          <AppMultiSelect
             id="mtg-attendees"
-            placeholder="Arjun Mehta, Priya Nair, Vikram Joshi"
-            {...register("attendeesText")}
+            values={selectedAttendees}
+            onValuesChange={(vals) =>
+              setValue("attendees", vals, { shouldValidate: true })
+            }
+            options={attendeeOptions}
+            placeholder="Select attendees..."
+            searchPlaceholder="Search employees..."
+            emptyText="No employees added in Settings yet"
           />
         </div>
 
@@ -194,24 +204,6 @@ export function MeetingFormDialog({
             id="mtg-agenda"
             placeholder="Key topics to cover..."
             {...register("agenda")}
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="mtg-notes">Discussion Notes</Label>
-          <Textarea
-            id="mtg-notes"
-            placeholder="Summary of points discussed..."
-            {...register("discussionNotes")}
-          />
-        </div>
-
-        <div className="space-y-1.5">
-          <Label htmlFor="mtg-decisions">Decisions</Label>
-          <Textarea
-            id="mtg-decisions"
-            placeholder="Agreed outcomes and next steps..."
-            {...register("decisions")}
           />
         </div>
 

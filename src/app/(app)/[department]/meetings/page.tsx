@@ -22,6 +22,7 @@ export default async function DepartmentMeetingsPage({
       meetings={data.meetings}
       actionItems={data.actionItems}
       users={data.users}
+      employees={data.employees}
       userRole={session.role}
     />
   );

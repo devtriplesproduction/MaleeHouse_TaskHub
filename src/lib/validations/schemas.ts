@@ -158,6 +158,7 @@ export const convertActionItemSchema = z.object({
   actionItemId: z.string().min(1),
   categoryId: z.string().default(""),
   ownerId: z.string().nullable().optional(),
+  responsiblePerson: z.string().trim().max(240).optional(),
   dueDate: z.string().optional(),
   status: taskStatusSchema.default("pending"),
   priority: taskPrioritySchema.default("medium"),

@@ -157,6 +157,7 @@ export async function convertActionItemCore(
     description: meeting
       ? `Converted from meeting "${meeting.title}" (${meeting.date}).`
       : "Converted from meeting action item.",
+    responsiblePerson: parsed.data.responsiblePerson || undefined,
     priority: parsed.data.priority,
     status: parsed.data.status,
     dueDate: parsed.data.dueDate ?? actionItem.dueDate,

@@ -15,6 +15,7 @@ export interface AppMultiSelectProps {
   searchPlaceholder?: string;
   emptyText?: string;
   disabled?: boolean;
+  side?: "top" | "bottom";
   className?: string;
   "aria-label"?: string;
 }
@@ -28,6 +29,7 @@ export function AppMultiSelect({
   searchPlaceholder = "Search...",
   emptyText = "No matching options",
   disabled = false,
+  side = "bottom",
   className,
   "aria-label": ariaLabel,
 }: AppMultiSelectProps) {
@@ -134,7 +136,7 @@ export function AppMultiSelect({
         </BasePopover.Trigger>
 
         <BasePopover.Portal>
-          <BasePopover.Positioner sideOffset={6} className="z-[80]">
+          <BasePopover.Positioner side={side} sideOffset={6} className="z-[80]">
             <BasePopover.Popup className="glass-popover w-[var(--anchor-width)] min-w-[220px] rounded-lg p-1.5 text-popover-foreground outline-none">
               {options.length > 5 && (
                 <div className="relative mb-1.5">
